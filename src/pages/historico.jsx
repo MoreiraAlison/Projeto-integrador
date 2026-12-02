@@ -1,3 +1,4 @@
+
 import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import Layout from "./Layout";
@@ -19,13 +20,23 @@ function Historico() {
   const [mensagemModal, setMensagemModal] = useState("");
   const [acaoPendente, setAcaoPendente] = useState(null);
 
+  const navigate = useNavigate();
+
   const abrirConfirmacao = (mensagem, acao) => {
     setMensagemModal(mensagem);
     setAcaoPendente(() => acao);
     setModalAberto(true);
   };
 
-  const navigate = useNavigate();
+  const carregarAgendamentos = async () => {
+    if (tipoAgendamento === "seus") {
+      const lista = await api.agendamentosRecebido(usuario.id);
+      setAgendamentos(lista || []);
+    } else {
+      const lista = await api.agendamentosPorUsuario(usuario.id);
+      setAgendamentos(lista || []);
+    }
+  };
 
   useEffect(() => {
     if (!usuario) {
@@ -35,11 +46,7 @@ function Historico() {
 
     const carregar = async () => {
       try {
-        if (tipoAgendamento === "seus") {
-          setAgendamentos(await api.agendamentosRecebido(usuario.id));
-        } else {
-          setAgendamentos(await api.agendamentosPorUsuario(usuario.id));
-        }
+        await carregarAgendamentos();
       } catch (error) {
         alert(error.message);
       }
@@ -68,11 +75,11 @@ function Historico() {
       "Você tem certeza que deseja confirmar este agendamento?",
       async () => {
         try {
-          const atualizado = await api.confirmarAgendamento(id, {
+          await api.confirmarAgendamento(id, {
             status: "Confirmado",
           });
 
-          setAgendamentos(await api.agendamentosRecebido(usuario.id));
+          await carregarAgendamentos();
         } catch (error) {
           alert(error.message);
         }
@@ -85,11 +92,11 @@ function Historico() {
       "Você tem certeza que deseja recusar este agendamento?",
       async () => {
         try {
-          const atualizado = await api.recusarAgendamento(id, {
+          await api.recusarAgendamento(id, {
             status: "Recusado",
           });
 
-          setAgendamentos(await api.agendamentosRecebido(usuario.id));
+          await carregarAgendamentos();
         } catch (error) {
           alert(error.message);
         }
@@ -98,8 +105,6 @@ function Historico() {
   };
 
   const cancelarAgendamento = (id) => {
-    console.log("aqui");
-
     abrirConfirmacao(
       "Você tem certeza que deseja cancelar este agendamento?",
       async () => {
@@ -108,7 +113,25 @@ function Historico() {
             status: "Cancelado",
           });
 
-          setAgendamentos(await api.agendamentosRecebido(usuario.id));
+          await carregarAgendamentos();
+        } catch (error) {
+          alert(error.message);
+        }
+      },
+    );
+  };
+
+  // NOVA FUNÇÃO: MARCAR COMO REALIZADO
+  const marcarComoRealizado = (id) => {
+    abrirConfirmacao(
+      "Você tem certeza que deseja marcar este agendamento como realizado?",
+      async () => {
+        try {
+          await api.atualizarAgendamento(id, {
+            status: "Realizado",
+          });
+
+          await carregarAgendamentos();
         } catch (error) {
           alert(error.message);
         }
@@ -123,7 +146,9 @@ function Historico() {
         try {
           await api.excluirAgendamento(id);
 
-          setAgendamentos((lista) => lista.filter((a) => a.id !== id));
+          setAgendamentos((lista) =>
+            lista.filter((a) => a.id !== id),
+          );
         } catch (error) {
           alert(error.message);
         }
@@ -152,7 +177,7 @@ function Historico() {
   };
 
   const getStatusTexto = (status) => {
-    const cores = {
+    const textos = {
       Aguardando: (
         <>
           Aguardando
@@ -166,7 +191,7 @@ function Historico() {
       Cancelado: "Cancelado",
     };
 
-    return cores[status] || "Cancelado";
+    return textos[status] || "Cancelado";
   };
 
   if (!usuario) {
@@ -195,14 +220,18 @@ function Historico() {
 
           <div className="filtros">
             <button
-              className={tipoAgendamento === "meus" ? "agendamento-ativo1" : ""}
+              className={
+                tipoAgendamento === "meus" ? "agendamento-ativo1" : ""
+              }
               onClick={() => setTipoAgendamento("meus")}
             >
               Meus Agendamentos
             </button>
 
             <button
-              className={tipoAgendamento === "seus" ? "agendamento-ativo2" : ""}
+              className={
+                tipoAgendamento === "seus" ? "agendamento-ativo2" : ""
+              }
               onClick={() => setTipoAgendamento("seus")}
             >
               Seus Agendamentos
@@ -225,7 +254,7 @@ function Historico() {
               className={filtroAtivo === "Aguardando" ? "ativo" : ""}
               onClick={() => handleFiltro("Aguardando")}
             >
-              Aguardando <br></br> Confirmação
+              Aguardando <br /> Confirmação
             </button>
 
             <button
@@ -336,6 +365,14 @@ function Historico() {
                     ) : (
                       <></>
                     )}
+
+                    {/* NOVO BOTÃO */}
+                    <button
+                      className="btn-confirmar"
+                      onClick={() => marcarComoRealizado(agendamento.id)}
+                    >
+                      ✓ Marcar como realizado
+                    </button>
                   </>
                 ) : agendamento.status === "Recusado" ||
                   agendamento.status === "Cancelado" ? (
@@ -369,9 +406,9 @@ function Historico() {
 
             <div className="modal-botoes">
               <button
-                onClick={() => {
+                onClick={async () => {
                   if (acaoPendente) {
-                    acaoPendente();
+                    await acaoPendente();
                   }
 
                   setModalAberto(false);
@@ -380,7 +417,9 @@ function Historico() {
                 Sim
               </button>
 
-              <button onClick={() => setModalAberto(false)}>Não</button>
+              <button onClick={() => setModalAberto(false)}>
+                Não
+              </button>
             </div>
           </div>
         </div>
