@@ -22,7 +22,6 @@ function obterInicioSemana(data) {
   const diaSemana = inicio.getDay();
 
   inicio.setDate(inicio.getDate() - (diaSemana === 0 ? 6 : diaSemana - 1));
-
   inicio.setHours(0, 0, 0, 0);
 
   return inicio;
@@ -32,16 +31,70 @@ function formatarDataExibicao(data) {
   return formatarDataLocal(data).toLocaleDateString("pt-BR");
 }
 
+const MOTIVOS_AGENDAMENTO = {
+  Aluno: [
+    "Conversar sobre minhas notas",
+    "Falar sobre minhas dificuldades de aprendizagem",
+    "Conversar sobre meu desempenho escolar",
+    "Falar sobre minhas faltas e atrasos",
+    "Receber orientação para melhorar meus estudos",
+    "Conversar sobre minha participação nas aulas",
+    "Falar sobre meu relacionamento com os colegas",
+    "Conversar sobre meu relacionamento com os professores",
+    "Tirar dúvidas sobre atividades e trabalhos",
+    "Conversar sobre provas e recuperações",
+    "Falar sobre minha adaptação à escola",
+    "Receber orientação educacional",
+    "Tratar de assuntos administrativos",
+    "Outro",
+  ],
+
+  Responsável: [
+    "Conversar sobre as notas do(a) meu/minha filho(a)",
+    "Falar sobre o comportamento dele(a) em sala",
+    "Conversar sobre as dificuldades de aprendizagem",
+    "Acompanhar o desenvolvimento escolar",
+    "Conversar sobre faltas e atrasos",
+    "Receber orientações sobre a rotina de estudos",
+    "Conversar sobre a participação nas aulas",
+    "Falar sobre o relacionamento com os colegas",
+    "Conversar sobre o relacionamento com os professores",
+    "Conversar sobre provas e recuperações",
+    "Acompanhar a adaptação à escola",
+    "Receber orientação educacional",
+    "Tratar de assuntos administrativos",
+    "Outro",
+  ],
+
+  Profissional: [
+    "Conversar sobre as notas do(a) aluno(a)",
+    "Conversar sobre o comportamento em sala de aula",
+    "Apresentar dificuldades de aprendizagem identificadas",
+    "Conversar sobre o desenvolvimento escolar",
+    "Conversar sobre faltas e atrasos",
+    "Orientar sobre a rotina de estudos",
+    "Conversar sobre a participação nas aulas",
+    "Conversar sobre o relacionamento com os colegas",
+    "Conversar sobre o relacionamento com os professores",
+    "Apresentar resultados de provas e recuperações",
+    "Conversar sobre a adaptação à escola",
+    "Oferecer orientação educacional",
+    "Tratar de assuntos administrativos",
+    "Outro",
+  ],
+};
+
+function obterMotivos(tipoUsuario) {
+  return MOTIVOS_AGENDAMENTO[tipoUsuario] || MOTIVOS_AGENDAMENTO.Aluno;
+}
+
 function Agendamento() {
   const { id } = useParams();
   const navigate = useNavigate();
 
   const [usuario, setUsuario] = useState(null);
-
   const [profissionais, setProfissionais] = useState([]);
-
   const [profissionalSelecionado, setProfissionalSelecionado] = useState(null);
-
   const [profissionalHorarioId, setProfissionalHorarioId] = useState(null);
 
   const [disponibilidades, setDisponibilidades] = useState([]);
@@ -50,6 +103,8 @@ function Agendamento() {
   const [horaSelecionada, setHoraSelecionada] = useState(null);
 
   const [motivo, setMotivo] = useState("");
+  const [motivoSelecionado, setMotivoSelecionado] = useState("");
+  const [outroMotivo, setOutroMotivo] = useState("");
 
   const [dias, setDias] = useState([]);
   const [horarios, setHorarios] = useState([]);
@@ -102,7 +157,6 @@ function Agendamento() {
           listaPessoas = await api.profissionais();
         }
 
-        // Ordena todos os usuários pelo nome em ordem alfabética
         listaPessoas.sort((a, b) =>
           String(a.nome || "").localeCompare(String(b.nome || ""), "pt-BR", {
             sensitivity: "base",
@@ -114,10 +168,23 @@ function Agendamento() {
         if (id) {
           const registro = await api.buscarAgendamento(id);
 
-          setMotivo(registro.motivo || "");
+          const motivoSalvo = registro.motivo || "";
+          const motivosDisponiveis = obterMotivos(dados?.tipo_usuario?.tipo);
+
+          setMotivo(motivoSalvo);
+
+          if (
+            motivosDisponiveis.includes(motivoSalvo) &&
+            motivoSalvo !== "Outro"
+          ) {
+            setMotivoSelecionado(motivoSalvo);
+            setOutroMotivo("");
+          } else if (motivoSalvo) {
+            setMotivoSelecionado("Outro");
+            setOutroMotivo(motivoSalvo);
+          }
 
           const dataRegistro = String(registro.data_agendamento).slice(0, 10);
-
           const horaRegistro = String(registro.horario).slice(0, 5);
 
           if (dados?.tipo_usuario?.tipo === "Profissional") {
@@ -163,7 +230,6 @@ function Agendamento() {
         } else {
           if (dados?.tipo_usuario?.tipo === "Profissional") {
             setProfissionalHorarioId(dados.id);
-
             await carregarDisponibilidades(dados.id);
           }
         }
@@ -198,13 +264,10 @@ function Agendamento() {
         : obterInicioSemana(hoje);
 
       const fimSemana = new Date(inicioSemana);
-
       fimSemana.setDate(fimSemana.getDate() + 4);
 
       const inicioString = obterDataString(inicioSemana);
-
       const fimString = obterDataString(fimSemana);
-
       const hojeString = obterDataString(hoje);
 
       const disponibilidadesFiltradas = resultado
@@ -307,14 +370,11 @@ function Agendamento() {
 
     if (ehProfissional) {
       setProfissionalHorarioId(usuario.id);
-
       await carregarDisponibilidades(usuario.id);
-
       return;
     }
 
     setProfissionalHorarioId(pessoa.id);
-
     await carregarDisponibilidades(pessoa.id);
   };
 
@@ -334,6 +394,16 @@ function Agendamento() {
   );
 
   const handleConfirmar = async () => {
+    const motivoFinal =
+      motivoSelecionado === "Outro"
+        ? outroMotivo.trim()
+        : motivoSelecionado.trim();
+
+    if (!motivoSelecionado || !motivoFinal) {
+      alert("Selecione ou informe o motivo do agendamento.");
+      return;
+    }
+
     if (!profissionalSelecionado || !dataSelecionada || !horaSelecionada) {
       alert(
         ehProfissional
@@ -359,26 +429,18 @@ function Agendamento() {
 
     if (!horarioDisponivel) {
       alert("Esse horário não está mais disponível.");
-
       return;
     }
 
     try {
       const dadosAgendamento = {
         id_usuario: profissionalSelecionado.id,
-
         id_profissional: profissionalHorarioId,
-
         solicitante_id: usuario.id,
-
         data_agendamento: dataSelecionada,
-
-        motivo,
-
+        motivo: motivoFinal,
         profissional_id: profissionalHorarioId,
-
         status: "Aguardando",
-
         horario: horaSelecionada,
       };
 
@@ -394,20 +456,15 @@ function Agendamento() {
         "agendamento",
         JSON.stringify({
           ...resultado,
-
           profissional: ehProfissional
             ? usuario.nome
             : profissionalSelecionado.nome,
-
           responsavel: ehProfissional
             ? profissionalSelecionado.nome
             : undefined,
-
           data: dadosAgendamento.data_agendamento,
-
           hora: horaSelecionada,
-
-          motivo: motivo || "Agendamento",
+          motivo: motivoFinal,
         }),
       );
 
@@ -473,7 +530,6 @@ function Agendamento() {
                 }
                 onChange={(e) => {
                   setPesquisaPessoa(e.target.value);
-
                   setSeletorAberto(true);
 
                   if (
@@ -481,7 +537,6 @@ function Agendamento() {
                     e.target.value !== profissionalSelecionado.nome
                   ) {
                     setProfissionalSelecionado(null);
-
                     setDisponibilidades([]);
                     setDias([]);
                     setHorarios([]);
@@ -590,13 +645,46 @@ function Agendamento() {
           )}
 
           <div className="campo motivo">
-            <label>Motivo do agendamento</label>
+            <label htmlFor="motivo-agendamento">
+              Motivo do agendamento *
+            </label>
 
-            <textarea
-              placeholder="Ex: conversar sobre minhas notas..."
-              value={motivo}
-              onChange={(e) => setMotivo(e.target.value)}
-            ></textarea>
+            <select
+              id="motivo-agendamento"
+              value={motivoSelecionado}
+              onChange={(e) => {
+                const valor = e.target.value;
+                setMotivoSelecionado(valor);
+
+                if (valor === "Outro") {
+                  setMotivo(outroMotivo);
+                } else {
+                  setMotivo(valor);
+                  setOutroMotivo("");
+                }
+              }}
+              required
+            >
+              <option value="">Selecione o motivo</option>
+
+              {obterMotivos(usuario?.tipo_usuario?.tipo).map((opcao) => (
+                <option key={opcao} value={opcao}>
+                  {opcao}
+                </option>
+              ))}
+            </select>
+
+            {motivoSelecionado === "Outro" && (
+              <textarea
+                placeholder="Descreva o motivo do agendamento..."
+                value={outroMotivo}
+                onChange={(e) => {
+                  setOutroMotivo(e.target.value);
+                  setMotivo(e.target.value);
+                }}
+                required
+              />
+            )}
           </div>
 
           <div className="botoes">
