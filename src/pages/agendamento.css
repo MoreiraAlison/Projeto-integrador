@@ -124,6 +124,7 @@ textarea {
   border: 1px solid #d8d8d8;
   font-family: Arial, sans-serif;
   font-size: 14px;
+  box-sizing: border-box;
 }
 
 textarea {
@@ -133,6 +134,10 @@ textarea {
 
 .motivo {
   margin-top: 20px;
+}
+
+.motivo textarea {
+  display: block;
 }
 
 .botoes {
@@ -172,8 +177,18 @@ textarea {
   background: #36a5dc;
 }
 
+.confirmar:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* BOTÃO VOLTAR NO CANTO ESQUERDO */
+
 .voltar-container {
-  width: 650px;
+  width: 100%;
+  align-self: stretch;
+  display: flex;
+  justify-content: flex-start;
 }
 
 .voltar {
@@ -222,7 +237,7 @@ textarea {
   border-color: #1f4568;
 }
 
-/* ===== MODAL ===== */
+/* MODAL */
 
 .modal-overlay {
   position: fixed;
@@ -231,11 +246,9 @@ textarea {
   right: 0;
   bottom: 0;
   background: rgba(0, 0, 0, 0.4);
-
   display: flex;
   align-items: center;
   justify-content: center;
-
   z-index: 9999;
 }
 
@@ -245,7 +258,6 @@ textarea {
   border-radius: 22px;
   text-align: center;
   width: 360px;
-
   animation: aparecer 0.2s ease;
 }
 
